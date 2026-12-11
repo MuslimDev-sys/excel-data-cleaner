@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Windows executable
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Build the executable with PyInstaller
+        run: >
+          pyinstaller
+          --noconfirm
+          --clean
+          --onefile
+          --windowed
+          --name DataFlowExcelCleaner
+          --collect-all customtkinter
+          --hidden-import sample_data.create_sample_data
+          main.py
+
+      - name: Check the executable exists
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "dist/DataFlowExcelCleaner.exe")) {
+            throw "The build did not produce dist/DataFlowExcelCleaner.exe"
+          }
+          Get-Item "dist/DataFlowExcelCleaner.exe" | Format-List Name, Length
+
+      - name: Publish the GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DataFlow Excel Cleaner ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: dist/DataFlowExcelCleaner.exe
